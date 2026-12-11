@@ -413,4 +413,49 @@ class UsuarioServiceTest {
 
         verify(repository).saveAndFlush(usuario);
     }
+
+    // CASOS AGREGADOS DESDE EL INFORME DE COBERTURA (ramas de las validaciones)
+
+    @Test
+    void cadaDatoInvalidoDelUsuarioGenera400() {
+        verificarError(HttpStatus.BAD_REQUEST, () -> service.crear(null));
+        // RUN ausente
+        verificarError(HttpStatus.BAD_REQUEST, () -> service.crear(
+                datos(null, "Jazmin", "cliente@gmail.com", "ClaveSegura123", "Cliente")));
+        // nombre ausente o demasiado largo
+        verificarError(HttpStatus.BAD_REQUEST, () -> service.crear(
+                datos("12.345.678-5", null, "cliente@gmail.com", "ClaveSegura123", "Cliente")));
+        verificarError(HttpStatus.BAD_REQUEST, () -> service.crear(
+                datos("12.345.678-5", "x".repeat(51), "cliente@gmail.com", "ClaveSegura123", "Cliente")));
+        // rol ausente
+        verificarError(HttpStatus.BAD_REQUEST, () -> service.crear(
+                datos("12.345.678-5", "Jazmin", "cliente@gmail.com", "ClaveSegura123", null)));
+        // contrasena ausente o demasiado larga
+        verificarError(HttpStatus.BAD_REQUEST, () -> service.crear(
+                datos("12.345.678-5", "Jazmin", "cliente@gmail.com", null, "Cliente")));
+        verificarError(HttpStatus.BAD_REQUEST, () -> service.crear(
+                datos("12.345.678-5", "Jazmin", "cliente@gmail.com", "x".repeat(73), "Cliente")));
+        // region demasiado larga
+        verificarError(HttpStatus.BAD_REQUEST, () -> service.crear(
+                new UsuarioService.UsuarioEntrada("12.345.678-5", "Jazmin", "Lopez",
+                        "cliente@gmail.com", "ClaveSegura123", null,
+                        "x".repeat(81), "Santiago", "Calle 123", "Cliente")));
+
+        verify(repository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void actualizarConContrasenaNuevaLaCifraYEnBlancoNoLaCambia() {
+        when(repository.findById(1L)).thenReturn(Optional.of(usuario));
+        simularGuardado();
+        when(passwordEncoder.encode("NuevaClave123")).thenReturn("hash-nuevo");
+
+        service.actualizar(1L, datos("12.345.678-5", "Jazmin",
+                "cliente@gmail.com", "NuevaClave123", "Cliente"));
+        assertEquals("hash-nuevo", usuario.getContrasena());
+
+        service.actualizar(1L, datos("12.345.678-5", "Jazmin",
+                "cliente@gmail.com", "   ", "Cliente"));
+        assertEquals("hash-nuevo", usuario.getContrasena());
+    }
 }

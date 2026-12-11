@@ -20,6 +20,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
@@ -335,5 +336,89 @@ class BoletaServiceTest {
         );
 
         assertEquals(HttpStatus.NOT_FOUND, error.getStatusCode());
+    }
+
+    // CASOS AGREGADOS DESDE EL INFORME DE COBERTURA (ramas de las validaciones)
+
+    private BoletaService.SolicitudCompra solicitudCon(
+            String nombre, String departamento, String entrega,
+            Boolean pago, List<BoletaService.ItemCompra> items) {
+
+        return new BoletaService.SolicitudCompra(
+                nombre, "Lopez", "cliente@gmail.com",
+                "Calle 123", departamento, "Metropolitana",
+                "Santiago", null, entrega, "Tarjeta",
+                pago, items
+        );
+    }
+
+    private void verificar400(BoletaService.SolicitudCompra solicitud) {
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> service.crearBoleta(solicitud)
+        );
+
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+    }
+
+    @Test
+    void cadaDatoInvalidoDeLaCompraGenera400() {
+        List<BoletaService.ItemCompra> unItem =
+                List.of(new BoletaService.ItemCompra(1L, 1));
+
+        verificar400(null);
+        verificar400(solicitudCon("   ", null, "retiro", true, unItem));
+        verificar400(solicitudCon("x".repeat(51), null, "retiro", true, unItem));
+        verificar400(solicitudCon("Jazmin", "x".repeat(51), "retiro", true, unItem));
+        verificar400(solicitudCon("Jazmin", null, "avion", true, unItem));
+        verificar400(solicitudCon("Jazmin", null, "retiro", null, unItem));
+        verificar400(solicitudCon("Jazmin", null, "retiro", true, null));
+        verificar400(solicitudCon("Jazmin", null, "retiro", true, List.of()));
+
+        // productos o cantidades invalidas
+        verificar400(solicitudCon("Jazmin", null, "retiro", true,
+                Arrays.asList((BoletaService.ItemCompra) null)));
+        verificar400(solicitudCon("Jazmin", null, "retiro", true,
+                List.of(new BoletaService.ItemCompra(null, 1))));
+        verificar400(solicitudCon("Jazmin", null, "retiro", true,
+                List.of(new BoletaService.ItemCompra(1L, null))));
+        verificar400(solicitudCon("Jazmin", null, "retiro", true,
+                List.of(new BoletaService.ItemCompra(1L, 0))));
+
+        verifyNoInteractions(productoRepository, boletaRepository);
+    }
+
+    @Test
+    void productoSinDescuentoYConDepartamentoSeCobraAPrecioNormal() {
+        producto.setDescuentoOferta(null);
+        when(productoRepository.bloquearPorId(1L))
+                .thenReturn(Optional.of(producto));
+        simularGuardado();
+
+        var resultado = service.crearBoleta(solicitudCon(
+                "Jazmin", "12B", "retiro", true,
+                List.of(new BoletaService.ItemCompra(1L, 2))));
+
+        assertEquals(0, new BigDecimal("2000")
+                .compareTo(resultado.boleta().getTotal()));
+        assertEquals("12B", resultado.boleta().getDepartamento());
+    }
+
+    @Test
+    void sinUsuarioAutenticadoLaBoletaQuedaSinUsuario() {
+        when(productoRepository.bloquearPorId(1L))
+                .thenReturn(Optional.of(producto));
+        simularGuardado();
+
+        // sin autenticacion
+        SecurityContextHolder.clearContext();
+        assertNull(service.crearBoleta(solicitud(true, "retiro", 1))
+                .boleta().getUsuarioId());
+
+        // autenticacion con un principal que no es UsuarioAutenticado
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken("anonimo", null, List.of()));
+        assertNull(service.crearBoleta(solicitud(true, "retiro", 1))
+                .boleta().getUsuarioId());
     }
 }

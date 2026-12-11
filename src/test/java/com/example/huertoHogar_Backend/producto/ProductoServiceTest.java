@@ -17,6 +17,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -318,5 +319,73 @@ class ProductoServiceTest {
         assertEquals("N", producto.getActivo());
 
         verify(repository).saveAndFlush(producto);
+    }
+
+    // CASOS AGREGADOS DESDE EL INFORME DE COBERTURA (ramas de las validaciones)
+
+    @Test
+    void cadaCampoInvalidoDelProductoGenera400() {
+        lenient().when(categoriaRepository.existsById(1L)).thenReturn(true);
+
+        List<Consumer<ProductoModel>> cambios = List.of(
+                p -> p.setCodigo(null),
+                p -> p.setCodigo("   "),
+                p -> p.setCodigo("CODIGO-MUY-LARGO"),
+                p -> p.setNombre(null),
+                p -> p.setNombre("x".repeat(101)),
+                p -> p.setPrecio(null),
+                p -> p.setPrecio(new BigDecimal("12345678901")),
+                p -> p.setStock(null),
+                p -> p.setDescuentoOferta(-1),
+                p -> p.setUnidadMedida("x".repeat(21)),
+                p -> p.setOrigen("x".repeat(101)),
+                p -> p.setDescripcion("x".repeat(1001)),
+                p -> p.setImagen("x".repeat(201))
+        );
+
+        for (Consumer<ProductoModel> cambio : cambios) {
+            preparar();
+            cambio.accept(producto);
+
+            verificarError(HttpStatus.BAD_REQUEST,
+                    () -> service.crearProducto(producto));
+        }
+
+        verificarError(HttpStatus.BAD_REQUEST,
+                () -> service.crearProducto(null));
+        verify(repository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void crearProductoSinDescuentoNiCamposOpcionalesUsaValoresPorDefecto() {
+        categoriaExistente();
+        simularGuardado();
+        producto.setDescuentoOferta(null);
+        producto.setUnidadMedida(null);
+        producto.setOrigen(null);
+        producto.setDescripcion(null);
+        producto.setImagen(null);
+
+        ProductoModel resultado = service.crearProducto(producto);
+
+        assertEquals(0, resultado.getDescuentoOferta());
+        assertEquals("S", resultado.getActivo());
+    }
+
+    @Test
+    void actualizarProductoSinDescuentoLoDejaEnCero() {
+        ProductoModel existente = new ProductoModel();
+        existente.setProductoId(1L);
+        existente.setActivo("S");
+        existente.setDescuentoOferta(30);
+
+        when(repository.findById(1L)).thenReturn(Optional.of(existente));
+        categoriaExistente();
+        simularGuardado();
+        producto.setDescuentoOferta(null);
+
+        ProductoModel resultado = service.actualizarProducto(1L, producto);
+
+        assertEquals(0, resultado.getDescuentoOferta());
     }
 }
