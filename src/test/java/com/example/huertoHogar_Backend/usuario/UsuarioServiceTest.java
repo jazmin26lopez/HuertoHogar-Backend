@@ -220,6 +220,52 @@ class UsuarioServiceTest {
     }
 
     @Test
+    void calculaElDigitoVerificadorDelRun() {
+        assertEquals("5", UsuarioService.calcularDigitoVerificador("12345678"));
+        assertEquals("K", UsuarioService.calcularDigitoVerificador("10000013"));
+        assertEquals("0", UsuarioService.calcularDigitoVerificador("10000004"));
+        assertEquals("6", UsuarioService.calcularDigitoVerificador("7654321"));
+    }
+
+    @Test
+    void crearUsuarioConDigitoVerificadorIncorrectoGenera400() {
+        var entrada = datos(
+                "12.345.678-9",
+                "Jazmin",
+                "cliente@gmail.com",
+                "ClaveSegura123",
+                "Cliente"
+        );
+
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> service.crear(entrada)
+        );
+
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        assertTrue(error.getReason().contains("digito verificador"));
+
+        verify(repository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void crearUsuarioConRunTerminadoEnKMinusculaEsValido() {
+        simularGuardado();
+
+        var entrada = datos(
+                "10.000.013-k",
+                "Jazmin",
+                "jazmin@duoc.cl",
+                "ClaveSegura123",
+                "Cliente"
+        );
+
+        var resultado = service.crear(entrada);
+
+        assertEquals("10000013K", resultado.run());
+    }
+
+    @Test
     void crearUsuarioConCorreoInvalidoGenera400() {
         var entrada = datos(
                 "123456785",

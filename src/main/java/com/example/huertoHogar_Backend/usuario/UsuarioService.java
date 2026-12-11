@@ -177,6 +177,18 @@ public class UsuarioService {
             throw error(HttpStatus.BAD_REQUEST, "RUN invalido");
         }
 
+        // Al crear se revisa que el digito verificador corresponda al numero (igual que el frontend).
+        // Al editar no hace falta: el RUN no se puede cambiar y se compara con el guardado.
+        if (crear) {
+            String cuerpo = run.substring(0, run.length() - 1);
+            String digito = run.substring(run.length() - 1);
+
+            if (!calcularDigitoVerificador(cuerpo).equals(digito)) {
+                throw error(HttpStatus.BAD_REQUEST,
+                        "RUN invalido: el digito verificador no corresponde");
+            }
+        }
+
         validarTexto(d.nombre(), 50, "Nombre");
         validarTexto(d.apellidos(), 100, "Apellidos");
         validarTexto(d.correo(), 100, "Correo");
@@ -202,6 +214,31 @@ public class UsuarioService {
         validarOpcional(d.region(), 80, "Region");
         validarOpcional(d.comuna(), 80, "Comuna");
         validarOpcional(d.direccion(), 300, "Direccion");
+    }
+
+    // Digito verificador del RUN con el algoritmo modulo 11:
+    // se multiplica cada digito, de derecha a izquierda, por 2, 3, 4, 5, 6, 7, 2, 3...
+    // y se calcula 11 - (suma % 11). Si da 11 el digito es 0 y si da 10 es K.
+    static String calcularDigitoVerificador(String cuerpo) {
+        int suma = 0;
+        int multiplicador = 2;
+
+        for (int i = cuerpo.length() - 1; i >= 0; i--) {
+            suma += Character.getNumericValue(cuerpo.charAt(i)) * multiplicador;
+            multiplicador = multiplicador == 7 ? 2 : multiplicador + 1;
+        }
+
+        int resultado = 11 - (suma % 11);
+
+        if (resultado == 11) {
+            return "0";
+        }
+
+        if (resultado == 10) {
+            return "K";
+        }
+
+        return String.valueOf(resultado);
     }
 
     private String normalizarRun(String run) {

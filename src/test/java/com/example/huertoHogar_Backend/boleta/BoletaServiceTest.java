@@ -239,6 +239,48 @@ class BoletaServiceTest {
     }
 
     @Test
+    void correoDeDominioNoPermitidoGenera400() {
+        var solicitud = new BoletaService.SolicitudCompra(
+                "Jazmin", "Lopez", "cliente@hotmail.com",
+                "Calle 123", null, "Metropolitana",
+                "Santiago", null, "retiro", "Tarjeta",
+                true,
+                List.of(new BoletaService.ItemCompra(1L, 1))
+        );
+
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> service.crearBoleta(solicitud)
+        );
+
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        assertTrue(error.getReason().contains("@gmail.com"));
+
+        // no se toca el stock ni se guarda nada
+        verifyNoInteractions(productoRepository, boletaRepository);
+    }
+
+    @Test
+    void correoPermitidoEnMayusculasEsValido() {
+        when(productoRepository.bloquearPorId(1L))
+                .thenReturn(Optional.of(producto));
+
+        simularGuardado();
+
+        var solicitud = new BoletaService.SolicitudCompra(
+                "Jazmin", "Lopez", " ALUMNO@DUOC.CL ",
+                "Calle 123", null, "Metropolitana",
+                "Santiago", null, "retiro", "Tarjeta",
+                true,
+                List.of(new BoletaService.ItemCompra(1L, 1))
+        );
+
+        var resultado = service.crearBoleta(solicitud);
+
+        assertEquals("PAGADA", resultado.boleta().getEstado());
+    }
+
+    @Test
     void productoRepetidoGenera400() {
         var solicitud = new BoletaService.SolicitudCompra(
                 "Jazmin", "Lopez", "cliente@gmail.com",
