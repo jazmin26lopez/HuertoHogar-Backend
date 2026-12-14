@@ -220,6 +220,52 @@ class UsuarioServiceTest {
     }
 
     @Test
+    void calculaElDigitoVerificadorDelRun() {
+        assertEquals("5", UsuarioService.calcularDigitoVerificador("12345678"));
+        assertEquals("K", UsuarioService.calcularDigitoVerificador("10000013"));
+        assertEquals("0", UsuarioService.calcularDigitoVerificador("10000004"));
+        assertEquals("6", UsuarioService.calcularDigitoVerificador("7654321"));
+    }
+
+    @Test
+    void crearUsuarioConDigitoVerificadorIncorrectoGenera400() {
+        var entrada = datos(
+                "12.345.678-9",
+                "Jazmin",
+                "cliente@gmail.com",
+                "ClaveSegura123",
+                "Cliente"
+        );
+
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> service.crear(entrada)
+        );
+
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        assertTrue(error.getReason().contains("digito verificador"));
+
+        verify(repository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void crearUsuarioConRunTerminadoEnKMinusculaEsValido() {
+        simularGuardado();
+
+        var entrada = datos(
+                "10.000.013-k",
+                "Jazmin",
+                "jazmin@duoc.cl",
+                "ClaveSegura123",
+                "Cliente"
+        );
+
+        var resultado = service.crear(entrada);
+
+        assertEquals("10000013K", resultado.run());
+    }
+
+    @Test
     void crearUsuarioConCorreoInvalidoGenera400() {
         var entrada = datos(
                 "123456785",
@@ -366,5 +412,50 @@ class UsuarioServiceTest {
         assertEquals("N", usuario.getActivo());
 
         verify(repository).saveAndFlush(usuario);
+    }
+
+    // CASOS AGREGADOS DESDE EL INFORME DE COBERTURA (ramas de las validaciones)
+
+    @Test
+    void cadaDatoInvalidoDelUsuarioGenera400() {
+        verificarError(HttpStatus.BAD_REQUEST, () -> service.crear(null));
+        // RUN ausente
+        verificarError(HttpStatus.BAD_REQUEST, () -> service.crear(
+                datos(null, "Jazmin", "cliente@gmail.com", "ClaveSegura123", "Cliente")));
+        // nombre ausente o demasiado largo
+        verificarError(HttpStatus.BAD_REQUEST, () -> service.crear(
+                datos("12.345.678-5", null, "cliente@gmail.com", "ClaveSegura123", "Cliente")));
+        verificarError(HttpStatus.BAD_REQUEST, () -> service.crear(
+                datos("12.345.678-5", "x".repeat(51), "cliente@gmail.com", "ClaveSegura123", "Cliente")));
+        // rol ausente
+        verificarError(HttpStatus.BAD_REQUEST, () -> service.crear(
+                datos("12.345.678-5", "Jazmin", "cliente@gmail.com", "ClaveSegura123", null)));
+        // contrasena ausente o demasiado larga
+        verificarError(HttpStatus.BAD_REQUEST, () -> service.crear(
+                datos("12.345.678-5", "Jazmin", "cliente@gmail.com", null, "Cliente")));
+        verificarError(HttpStatus.BAD_REQUEST, () -> service.crear(
+                datos("12.345.678-5", "Jazmin", "cliente@gmail.com", "x".repeat(73), "Cliente")));
+        // region demasiado larga
+        verificarError(HttpStatus.BAD_REQUEST, () -> service.crear(
+                new UsuarioService.UsuarioEntrada("12.345.678-5", "Jazmin", "Lopez",
+                        "cliente@gmail.com", "ClaveSegura123", null,
+                        "x".repeat(81), "Santiago", "Calle 123", "Cliente")));
+
+        verify(repository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void actualizarConContrasenaNuevaLaCifraYEnBlancoNoLaCambia() {
+        when(repository.findById(1L)).thenReturn(Optional.of(usuario));
+        simularGuardado();
+        when(passwordEncoder.encode("NuevaClave123")).thenReturn("hash-nuevo");
+
+        service.actualizar(1L, datos("12.345.678-5", "Jazmin",
+                "cliente@gmail.com", "NuevaClave123", "Cliente"));
+        assertEquals("hash-nuevo", usuario.getContrasena());
+
+        service.actualizar(1L, datos("12.345.678-5", "Jazmin",
+                "cliente@gmail.com", "   ", "Cliente"));
+        assertEquals("hash-nuevo", usuario.getContrasena());
     }
 }

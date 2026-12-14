@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
@@ -290,11 +291,14 @@ public class BoletaService {
         validarOpcional(s.departamento(), 50, "Departamento");
         validarOpcional(s.indicaciones(), 500, "Indicaciones");
 
-        if (!s.correoCliente().matches(
-                "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+        // Mismos dominios que el registro de usuarios y que el frontend
+        String correo = s.correoCliente().trim().toLowerCase(Locale.ROOT);
+
+        if (!correo.matches(
+                "^[a-z0-9._%+\\-]+@(gmail\\.com|duoc\\.cl|profesor\\.duoc\\.cl)$")) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Correo electronico invalido"
+                    "Correo invalido: solo se aceptan @duoc.cl, @profesor.duoc.cl o @gmail.com"
             );
         }
 

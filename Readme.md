@@ -52,10 +52,14 @@ Al arrancar se crean 3 cuentas de demostracion si no existen (se desactivan con 
 ## Pruebas
 
 ```bash
-./mvnw test -Dtest='JwtServiceTest,AuthServiceTest,SeguridadRolesTest'
+./mvnw test
 ```
-Estas pruebas no necesitan base de datos.
+Ejecuta las 88 pruebas. **No necesitan Oracle encendido**: las pruebas de servicios usan Mockito y la prueba
+`HuertoHogarBackendApplicationTests`, que arranca la aplicacion completa, usa el perfil `test`
+(`src/test/resources/application-test.properties`) con H2, una base de datos en memoria.
 
-Para ejecutar **todas** las pruebas (`./mvnw test`, 83 en total) hay que tener Oracle encendido y el archivo
-`application-local.properties` configurado, porque la prueba `HuertoHogarBackendApplicationTests` arranca la
-aplicacion completa y se conecta a la base de datos. Sin eso, las otras 82 pasan y solo esa falla.
+Para generar tambien el informe de cobertura (JaCoCo) en `target/site/jacoco/index.html`:
+
+```bash
+./mvnw verify
+```

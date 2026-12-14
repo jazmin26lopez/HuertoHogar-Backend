@@ -252,4 +252,18 @@ class CategoriaServiceTest {
         verify(repository).delete(categoria);
         verify(repository).flush();
     }
+
+    // CASOS AGREGADOS DESDE EL INFORME DE COBERTURA
+
+    @Test
+    void crearCategoriaNulaOSinNombreGenera400() {
+        verificarError(HttpStatus.BAD_REQUEST,
+                () -> service.crearCategoria(null));
+
+        categoria.setNombre(null);
+        verificarError(HttpStatus.BAD_REQUEST,
+                () -> service.crearCategoria(categoria));
+
+        verify(repository, never()).saveAndFlush(any());
+    }
 }
